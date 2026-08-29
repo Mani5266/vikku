@@ -207,6 +207,35 @@ export function StoreProvider({ children }) {
     }));
   }, []);
 
+  const snoozeLead = useCallback((leadId, { until, reason, actor }) => {
+  const snoozedAt = new Date().toISOString();
+
+  setState((s) => ({
+    ...s,
+    leads: s.leads.map((lead) =>
+      lead.id === leadId
+        ? {
+            ...lead,
+            snooze: {
+              until,
+              reason,
+              snoozed_at: snoozedAt,
+              snoozed_by: actor,
+            },
+          }
+        : lead
+    ),
+  }));
+
+  audit({
+    actor: actor || "Agent",
+    action: "LEAD_SNOOZED",
+    entity: "Lead",
+    entity_id: leadId,
+    detail: `Snoozed until ${until} — ${reason}`,
+  });
+}, [audit]);
+
   const saveTemplate = useCallback(
     (template) => {
       const isNew = !template.id;
@@ -271,6 +300,7 @@ export function StoreProvider({ children }) {
       markReplied,
       saveInteraction,
       updateLead,
+      snoozeLead,
       saveTemplate,
       setTemplateStatus,
       logAudit: audit, // `audit` itself is the entry list, spread from state above

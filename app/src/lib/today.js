@@ -61,16 +61,14 @@ export const BUCKETS = [
 ];
 
 /** Which bucket a lead belongs in. First match wins, so the worst state always shows. */
-function bucketFor({ lead, task }) {
+function bucketFor({ lead, task, now = new Date() }) {
   if (isConverted(lead) || isClosed(lead)) return "finished";
-  // Seen by the doctor and still owed work outranks everything else on the list. These patients
-  // came to the hospital, so they cost more to acquire than anybody else in the queue and are the
-  // closest to producing revenue. Before this, the consultation ended the journey and they were
-  // filed under Finished — which is how a lead that had already said yes went quiet.
-  if (needsTreatmentWork(lead)) return "after-consultation";
-  if (lead.appointment?.state && ["Booked", "Confirmation Pending", "Confirmed", "Patient Arrived"].includes(lead.appointment.state)) {
+
+  if (lead.snooze?.until && new Date(lead.snooze.until) > now) {
     return "finished";
   }
+
+  if (needsTreatmentWork(lead)) return "after-consultation";
   const duties = task?.duties ?? [];
   if (duties.some((duty) => duty.kind === "first-call")) return "ring-now";
   if (duties.some((duty) => duty.kind === "backlog")) return "behind";
@@ -92,7 +90,7 @@ export function buildToday({ leads, interactionsFor, communicationsFor, verdictF
     const communications = communicationsFor(lead.id);
     const task = dutiesFor(lead, interactions, communications, now);
     const verdict = verdictFor ? verdictFor(lead, communications, now) : { allowed: false, reason: null };
-    const bucket = bucketFor({ lead, task });
+    const bucket = bucketFor({ lead, task, now });
 
     return {
       lead,
